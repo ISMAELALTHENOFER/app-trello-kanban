@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kanban Flow</title>
+  <meta name="description" content="Kanban Flow — Gestión de tareas para equipos de desarrollo" />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⊞</text></svg>">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Unbounded', 'sans-serif'],
+            body: ['DM Sans', 'sans-serif'],
+          },
+          colors: {
+            cyber: { DEFAULT: '#00f0ff', dark: '#0099aa', glow: 'rgba(0,240,255,0.2)' },
+            coral: { DEFAULT: '#ff6b35', dark: '#cc4400', glow: 'rgba(255,107,53,0.2)' },
+            emerald: { DEFAULT: '#00e676' },
+            surface: '#080818',
+            cardbg: 'rgba(255,255,255,0.02)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { scrollbar-width: thin; scrollbar-color: rgba(0,240,255,0.15) transparent; }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(0,240,255,0.2); border-radius: 2px; }
+
+    body {
+      background: #050510;
+      background-image:
+        radial-gradient(ellipse at 20% 50%, rgba(0,240,255,0.04) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 50%, rgba(255,107,53,0.03) 0%, transparent 50%),
+        linear-gradient(rgba(255,255,255,0.008) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.008) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+    }
+
+    .glass {
+      background: rgba(8, 8, 24, 0.7);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(0, 240, 255, 0.06);
+    }
+
+    .glass-strong {
+      background: rgba(8, 8, 24, 0.85);
+      backdrop-filter: blur(32px);
+      -webkit-backdrop-filter: blur(32px);
+      border: 1px solid rgba(0, 240, 255, 0.1);
+    }
+
+    .glass-input {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(0, 240, 255, 0.08);
+      color: #e0e0f0;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    .glass-input:focus {
+      background: rgba(0, 240, 255, 0.04);
+      border-color: rgba(0, 240, 255, 0.3);
+      box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.15);
+    }
+
+    .glass-select {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(0, 240, 255, 0.08);
+      color: #e0e0f0;
+      outline: none;
+      transition: all 0.2s ease;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2300f0ff' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10l-5 5z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 36px;
+    }
+
+    .glass-select:focus {
+      background-color: rgba(0, 240, 255, 0.04);
+      border-color: rgba(0, 240, 255, 0.3);
+      box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.15);
+    }
+
+    .glass-select option { background: #080818; color: #e0e0f0; }
+
+    .glow-cyber { box-shadow: 0 0 30px -8px rgba(0,240,255,0.2); }
+    .glow-coral { box-shadow: 0 0 30px -8px rgba(255,107,53,0.2); }
+
+    .orb {
+      position: fixed; border-radius: 50%; filter: blur(120px); pointer-events: none; z-index: -1;
+      animation: orbFloat 25s ease-in-out infinite;
+    }
+    .orb-1 { width: 500px; height: 500px; background: radial-gradient(circle, rgba(0,240,255,0.08), transparent 70%); top: -150px; right: -100px; animation-delay: 0s; }
+    .orb-2 { width: 400px; height: 400px; background: radial-gradient(circle, rgba(255,107,53,0.06), transparent 70%); bottom: -100px; left: -80px; animation-delay: -8s; }
+    .orb-3 { width: 300px; height: 300px; background: radial-gradient(circle, rgba(0,230,118,0.05), transparent 70%); top: 40%; left: 60%; animation-delay: -16s; }
+
+    @keyframes orbFloat {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      33% { transform: translate(40px, -50px) scale(1.08); }
+      66% { transform: translate(-30px, 40px) scale(0.92); }
+    }
+
+    .card-enter { animation: cardIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    @keyframes cardIn { from { opacity: 0; transform: translateY(24px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .card-enter:nth-child(1) { animation-delay: 0.04s; }
+    .card-enter:nth-child(2) { animation-delay: 0.08s; }
+    .card-enter:nth-child(3) { animation-delay: 0.12s; }
+    .card-enter:nth-child(4) { animation-delay: 0.16s; }
+    .card-enter:nth-child(5) { animation-delay: 0.20s; }
+    .card-enter:nth-child(6) { animation-delay: 0.24s; }
+    .card-enter:nth-child(7) { animation-delay: 0.28s; }
+    .card-enter:nth-child(8) { animation-delay: 0.32s; }
+
+    .sortable-ghost { opacity: 0.15; }
+    .sortable-chosen { opacity: 0.95; }
+
+    @keyframes modalIn { from { opacity: 0; transform: scale(0.92) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+    .modal-enter { animation: modalIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 20px -8px rgba(0,240,255,0.15); }
+      50% { box-shadow: 0 0 40px -8px rgba(0,240,255,0.3); }
+    }
+
+    .card-hover {
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .card-hover:hover {
+      transform: translateY(-4px);
+      border-color: rgba(0, 240, 255, 0.2);
+      box-shadow: 0 12px 40px -12px rgba(0, 240, 255, 0.15);
+    }
+
+    @media (max-width: 768px) {
+      #columns-container { flex-direction: column !important; }
+      #columns-container > div { min-width: unset !important; max-width: unset !important; max-height: none !important; }
+    }
+    @media (min-width: 769px) and (max-width: 1024px) {
+      #columns-container > div { min-width: 280px !important; max-width: 340px !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .orb, .orb-1, .orb-2, .orb-3 { animation: none; }
+      .card-enter { animation: none; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased overflow-x-hidden font-body text-[#d0d0e8]">
+
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+
+  <div id="app" class="min-h-screen flex flex-col">
+    <header class="sticky top-0 z-50 flex items-center justify-between px-5 md:px-10 h-16"
+            style="background: rgba(5,5,16,0.85); backdrop-filter: blur(16px); border-bottom: 1px solid rgba(0,240,255,0.06);">
+      <div class="flex items-center gap-4">
+        <span class="text-[#00f0ff] text-xl font-display font-bold tracking-tight">⊞</span>
+        <h1 class="font-display font-bold text-sm tracking-wide">
+          <span class="text-[#00f0ff]">KANBAN</span>
+          <span class="text-[#48486a] font-medium">/FLOW</span>
+        </h1>
+        <span id="total-badge" class="text-[10px] font-medium text-[#48486a] bg-[rgba(0,240,255,0.04)] px-2.5 py-0.5 rounded-full border border-[rgba(0,240,255,0.08)]"></span>
+      </div>
+      <button onclick="openForm()" class="flex items-center gap-2.5 px-4 py-2 bg-[rgba(0,240,255,0.08)] hover:bg-[rgba(0,240,255,0.14)] text-[#00f0ff] rounded-lg text-xs font-medium tracking-wide transition-all hover:translate-y-[-1px] border border-[rgba(0,240,255,0.12)]">
+        <i class="fas fa-plus text-[10px]"></i>
+        <span class="hidden sm:inline font-medium">NUEVA TAREA</span>
+      </button>
+    </header>
+
+    <div id="loading" class="flex-1 flex items-center justify-center flex-col gap-5">
+      <div class="w-8 h-8 border-2 border-[rgba(0,240,255,0.1)] border-t-[#00f0ff] rounded-full animate-spin"></div>
+      <p class="text-xs text-[#48486a] font-medium tracking-wide">CARGANDO</p>
+    </div>
+
+    <div id="board" class="hidden flex-1 p-5 md:p-6 lg:p-8 gap-5 overflow-x-auto" style="display: none;">
+      <div id="columns-container" class="flex gap-5 h-full items-start min-w-min">
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-overlay" class="fixed inset-0 z-[1000] hidden items-center justify-center p-4"
+       style="background: rgba(5,5,16,0.75); backdrop-filter: blur(24px);">
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+  <script>
+    const COLUMNS = [
+      { id: 'todo', title: 'POR HACER', icon: 'fa-layer-group', color: '#00f0ff' },
+      { id: 'in-progress', title: 'EN CURSO', icon: 'fa-bolt', color: '#ff6b35' },
+      { id: 'done', title: 'TERMINADO', icon: 'fa-check-circle', color: '#00e676' }
+    ];
+
+    const PRIORITIES = [
+      { value: 'low', label: 'Baja', color: '#00e676' },
+      { value: 'medium', label: 'Media', color: '#ffb347' },
+      { value: 'high', label: 'Alta', color: '#ff4757' },
+      { value: 'critical', label: 'Crítica', color: '#ff6b35' }
+    ];
+
+    let cards = [];
+    let editingCard = null;
+    let sortableInstances = [];
+
+    const $ = id => document.getElementById(id);
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    async function loadCards() {
+      try {
+        cards = await api('/api/cards');
+        renderBoard();
+      } catch (err) {
+        console.error('Error al cargar:', err);
+        $('loading').innerHTML = `
+          <p class="text-xs text-[#ff4757]">ERROR AL CARGAR</p>
+          <button onclick="loadCards()" class="px-5 py-2 bg-[rgba(0,240,255,0.08)] rounded-lg text-xs font-medium text-[#00f0ff] border border-[rgba(0,240,255,0.12)] transition-all hover:bg-[rgba(0,240,255,0.14)]">
+            REINTENTAR
+          </button>`;
+      }
+    }
+
+    function getColumnCards(colId) {
+      return cards.filter(c => c.columnId === colId).sort((a, b) => a.order - b.order);
+    }
+
+    function priorityMeta(value) {
+      return PRIORITIES.find(p => p.value === value) || PRIORITIES[1];
+    }
+
+    function cardHtml(card) {
+      const p = priorityMeta(card.priority);
+      const tag = (card.tags || []).length
+        ? `<span class="inline-block text-[10px] px-2.5 py-0.5 rounded-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.06)] text-[#6868a0] font-medium tracking-wide">${escapeHtml(card.tags[0])}</span>`
+        : '';
+      return `
+        <div class="card-enter card-hover glass rounded-xl p-4 cursor-pointer relative border border-[rgba(0,240,255,0.04)] group"
+             data-id="${card.id}">
+          <div class="absolute top-0 left-4 right-4 h-[2px] rounded-full" style="background:${p.color};box-shadow:0 0 12px ${p.color}40"></div>
+          <div class="flex items-start justify-between mt-1.5">
+            <h3 class="text-sm font-semibold leading-snug flex-1 break-words pr-5" style="font-family:'DM Sans',sans-serif;color:#d0d0e8">${escapeHtml(card.title)}</h3>
+            <button onclick="event.stopPropagation(); deleteCard('${card.id}')" class="text-[#48486a] hover:text-[#ff4757] transition-colors text-xs opacity-0 group-hover:opacity-100 flex-shrink-0 mt-0.5">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          ${card.taskDescription ? `<p class="text-xs text-[#6868a0] mt-2.5 leading-relaxed">${escapeHtml(card.taskDescription)}</p>` : ''}
+          ${card.description ? `<p class="text-[10px] text-[#48486a] mt-2 flex items-center gap-1.5 tracking-wide"><i class="fas fa-user-circle text-[#00f0ff]/40"></i>${escapeHtml(card.description)}</p>` : ''}
+          <div class="flex items-center justify-between mt-3.5 pt-3 border-t border-[rgba(0,240,255,0.04)]">
+            <span class="text-[9px] font-semibold tracking-widest px-2.5 py-1 rounded-md" style="background:${p.color}12;color:${p.color}">${p.label}</span>
+            ${tag}
+          </div>
+        </div>`;
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function renderBoard() {
+      $('loading').classList.add('hidden');
+      $('loading').style.display = 'none';
+      $('board').classList.remove('hidden');
+      $('board').style.display = 'flex';
+
+      const total = cards.length;
+      $('total-badge').textContent = total ? `${total} TAREAS` : '';
+
+      const container = $('columns-container');
+
+      container.innerHTML = COLUMNS.map(col => {
+        const colCards = getColumnCards(col.id);
+        const cardsHtml = colCards.length
+          ? colCards.map(c => cardHtml(c)).join('')
+          : `<div class="flex flex-col items-center justify-center py-14 text-center">
+               <i class="fas ${col.icon} text-2xl text-[rgba(255,255,255,0.03)] mb-3"></i>
+               <p class="text-[10px] text-[#48486a] tracking-wide font-medium">ARRASTRÁ UNA TAREA</p>
+             </div>`;
+        return `
+          <div class="glass rounded-2xl flex flex-col flex-1 min-w-[300px] max-w-[420px] max-h-[calc(100vh-6.5rem)]" data-column="${col.id}">
+            <div class="flex items-center justify-between px-4 pt-4 pb-3 flex-shrink-0">
+              <div class="flex items-center gap-2.5">
+                <i class="fas ${col.icon} text-xs" style="color:${col.color}"></i>
+                <h2 class="font-display font-bold text-[11px] tracking-[0.15em]" style="color:${col.color}">${col.title}</h2>
+              </div>
+              <span class="text-[10px] font-medium text-[#48486a] bg-[rgba(255,255,255,0.02)] px-2 py-0.5 rounded-md border border-[rgba(0,240,255,0.04)]">${colCards.length}</span>
+            </div>
+            <div class="px-2 pb-2 flex-1 overflow-y-auto">
+              <div class="column-list flex flex-col gap-2.5 min-h-[60px]" data-column-list="${col.id}">
+                ${cardsHtml}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      initSortable();
+    }
+
+    function initSortable() {
+      sortableInstances.forEach(s => s.destroy());
+      sortableInstances = [];
+
+      document.querySelectorAll('.column-list').forEach(el => {
+        const colId = el.dataset.columnList;
+        const sortable = new Sortable(el, {
+          group: 'kanban',
+          animation: 300,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          ghostClass: 'sortable-ghost',
+          delay: 100,
+          delayOnTouchOnly: true,
+          touchStartThreshold: 5,
+          onEnd: async (evt) => {
+            const cardId = evt.item.dataset.id;
+            const toColId = evt.to.dataset.columnList;
+            const fromColId = evt.from.dataset.columnList;
+            if (!cardId || (fromColId === toColId && evt.oldIndex === evt.newIndex)) return;
+
+            const card = cards.find(c => c.id === cardId);
+            if (!card) return;
+
+            card.columnId = toColId;
+            card.order = evt.newIndex;
+
+            const updates = [];
+            const allInTarget = getColumnCards(toColId);
+            allInTarget.forEach((c, i) => { c.order = i; updates.push({ id: c.id, columnId: toColId, order: i }); });
+            if (fromColId !== toColId) {
+              const allInSource = getColumnCards(fromColId);
+              allInSource.forEach((c, i) => { c.order = i; updates.push({ id: c.id, columnId: fromColId, order: i }); });
+            }
+
+            renderBoardWithoutAnim();
+
+            try {
+              await api('/api/cards/reorder', { method: 'PATCH', body: JSON.stringify({ updates }) });
+            } catch (err) {
+              console.warn('Error en reorder:', err);
+            }
+          },
+        });
+        sortableInstances.push(sortable);
+      });
+    }
+
+    function renderBoardWithoutAnim() {
+      const container = $('columns-container');
+      container.innerHTML = COLUMNS.map(col => {
+        const colCards = getColumnCards(col.id);
+        const cardsHtml = colCards.length
+          ? colCards.map(c => cardHtml(c)).join('')
+          : `<div class="flex flex-col items-center justify-center py-14 text-center">
+               <i class="fas ${col.icon} text-2xl text-[rgba(255,255,255,0.03)] mb-3"></i>
+               <p class="text-[10px] text-[#48486a] tracking-wide font-medium">ARRASTRÁ UNA TAREA</p>
+             </div>`;
+        return `
+          <div class="glass rounded-2xl flex flex-col flex-1 min-w-[300px] max-w-[420px] max-h-[calc(100vh-6.5rem)]" data-column="${col.id}">
+            <div class="flex items-center justify-between px-4 pt-4 pb-3 flex-shrink-0">
+              <div class="flex items-center gap-2.5">
+                <i class="fas ${col.icon} text-xs" style="color:${col.color}"></i>
+                <h2 class="font-display font-bold text-[11px] tracking-[0.15em]" style="color:${col.color}">${col.title}</h2>
+              </div>
+              <span class="text-[10px] font-medium text-[#48486a] bg-[rgba(255,255,255,0.02)] px-2 py-0.5 rounded-md border border-[rgba(0,240,255,0.04)]">${colCards.length}</span>
+            </div>
+            <div class="px-2 pb-2 flex-1 overflow-y-auto">
+              <div class="column-list flex flex-col gap-2.5 min-h-[60px]" data-column-list="${col.id}">
+                ${cardsHtml}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+      initSortable();
+    }
+
+    async function saveCard(data) {
+      try {
+        if (editingCard) {
+          const updated = await api(`/api/cards/${editingCard.id}`, { method: 'PUT', body: JSON.stringify(data) });
+          const idx = cards.findIndex(c => c.id === editingCard.id);
+          if (idx !== -1) cards[idx] = updated;
+          editingCard = null;
+        } else {
+          const created = await api('/api/cards', { method: 'POST', body: JSON.stringify(data) });
+          cards.push(created);
+        }
+        closeForm();
+        renderBoard();
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
+    }
+
+    async function deleteCard(id) {
+      const card = cards.find(c => c.id === id);
+      if (!card) return;
+      if (!confirm(`¿Eliminar "${card.title}"?`)) return;
+
+      const el = document.querySelector(`[data-id="${id}"]`);
+      if (el) { el.style.opacity = '0'; el.style.transform = 'translateY(10px)'; }
+
+      try {
+        await api(`/api/cards/${id}`, { method: 'DELETE' });
+        cards = cards.filter(c => c.id !== id);
+        renderBoard();
+      } catch (err) {
+        console.warn('Error al eliminar:', err);
+        renderBoard();
+      }
+    }
+
+    function openForm(card) {
+      editingCard = card || null;
+      const overlay = $('modal-overlay');
+      const isEdit = !!card;
+
+      const priorityOptions = PRIORITIES.map(p =>
+        `<option value="${p.value}" ${isEdit && card.priority === p.value ? 'selected' : ''}>${p.label}</option>`
+      ).join('');
+
+      overlay.innerHTML = `
+        <div class="glass-strong rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto modal-enter">
+          <div class="flex items-center justify-between p-6 pb-2">
+            <h2 class="font-display font-bold text-sm tracking-wide">${isEdit ? 'EDITAR TAREA' : 'NUEVA TAREA'}</h2>
+            <button onclick="closeForm()" class="w-8 h-8 flex items-center justify-center rounded-lg text-[#48486a] hover:bg-[rgba(255,255,255,0.03)] hover:text-[#d0d0e8] transition-all">
+              <i class="fas fa-times text-xs"></i>
+            </button>
+          </div>
+          <form id="card-form" class="p-6 pt-4 flex flex-col gap-4" onsubmit="handleFormSubmit(event)">
+            <div>
+              <label class="text-[10px] font-medium tracking-[0.1em] text-[#48486a] mb-1.5 block">TÍTULO</label>
+              <input id="f-title" name="title" required autofocus
+                     class="glass-input w-full rounded-xl px-4 py-3 text-sm outline-none transition-all"
+                     placeholder="¿Qué hay que hacer?"
+                     value="${isEdit ? escapeHtml(card.title) : ''}" />
+            </div>
+            <div>
+              <label class="text-[10px] font-medium tracking-[0.1em] text-[#48486a] mb-1.5 block">DESCRIPCIÓN</label>
+              <textarea id="f-taskdesc" name="taskDescription" rows="3"
+                        class="glass-input w-full rounded-xl px-4 py-3 text-sm outline-none transition-all resize-none"
+                        placeholder="Describí la tarea en detalle...">${isEdit ? escapeHtml(card.taskDescription || '') : ''}</textarea>
+            </div>
+            <div>
+              <label class="text-[10px] font-medium tracking-[0.1em] text-[#48486a] mb-1.5 block">TOMADO POR</label>
+              <input id="f-desc" name="description"
+                     class="glass-input w-full rounded-xl px-4 py-3 text-sm outline-none transition-all"
+                     placeholder="Nombre de quien toma la tarea"
+                     value="${isEdit ? escapeHtml(card.description || '') : ''}" />
+            </div>
+            <div>
+              <label class="text-[10px] font-medium tracking-[0.1em] text-[#48486a] mb-1.5 block">PRIORIDAD</label>
+              <select id="f-priority" name="priority" class="glass-select w-full rounded-xl px-4 py-3 text-sm outline-none transition-all">
+                ${priorityOptions}
+              </select>
+            </div>
+            <div>
+              <label class="text-[10px] font-medium tracking-[0.1em] text-[#48486a] mb-1.5 block">ETIQUETA</label>
+              <input id="f-tag" name="tag"
+                     class="glass-input w-full rounded-xl px-4 py-3 text-sm outline-none transition-all"
+                     placeholder="Ej: frontend, bug, diseño..."
+                     value="${isEdit && card.tags && card.tags.length ? escapeHtml(card.tags[0]) : ''}" />
+            </div>
+            <div class="flex justify-end gap-3 mt-3">
+              <button type="button" onclick="closeForm()" class="px-5 py-2.5 bg-[rgba(255,255,255,0.02)] rounded-xl text-xs font-medium text-[#48486a] border border-[rgba(0,240,255,0.06)] hover:bg-[rgba(255,255,255,0.04)] transition-all">CANCELAR</button>
+              <button type="submit" class="px-5 py-2.5 bg-[rgba(0,240,255,0.1)] hover:bg-[rgba(0,240,255,0.16)] rounded-xl text-xs font-medium text-[#00f0ff] border border-[rgba(0,240,255,0.15)] transition-all">
+                ${isEdit ? 'GUARDAR' : 'CREAR'}
+              </button>
+            </div>
+          </form>
+        </div>`;
+
+      overlay.classList.remove('hidden');
+      overlay.style.display = 'flex';
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      const form = e.target;
+      const data = new FormData(form);
+      const tag = data.get('tag') ? data.get('tag').trim() : '';
+
+      const payload = {
+        title: data.get('title').trim(),
+        taskDescription: data.get('taskDescription').trim() || null,
+        description: data.get('description').trim() || null,
+        priority: data.get('priority'),
+        tags: tag ? [tag] : [],
+      };
+
+      if (editingCard) payload.columnId = editingCard.columnId;
+
+      saveCard(payload);
+    }
+
+    function closeForm() {
+      const overlay = $('modal-overlay');
+      overlay.classList.add('hidden');
+      overlay.style.display = 'none';
+      overlay.innerHTML = '';
+      editingCard = null;
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeForm();
+    });
+
+    loadCards();
+  </script>
+</body>
+</html>
